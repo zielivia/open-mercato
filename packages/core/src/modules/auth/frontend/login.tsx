@@ -24,6 +24,7 @@ import { useRegisteredComponent } from '@open-mercato/ui/backend/injection/useRe
 import type { AuthOverride, LoginFormWidgetContext } from './login-injection'
 import { LanguageSwitcher } from '@open-mercato/ui/frontend/LanguageSwitcher'
 import { LoginBrandPanel } from '@open-mercato/core/modules/auth/components/LoginBrandPanel'
+import { SESSION_CHECK_UNAVAILABLE_REASON } from '../lib/sessionCheckUnavailable'
 
 /**
  * The tenant hint that survives an in-app bounce back to a bare `/login`.
@@ -139,6 +140,7 @@ export default function LoginPage() {
   const requireRole = (searchParams.get('requireRole') || searchParams.get('role') || '').trim()
   const requireFeature = (searchParams.get('requireFeature') || '').trim()
   const redirectParam = searchParams.get('redirect') || ''
+  const sessionCheckUnavailable = searchParams.get('reason') === SESSION_CHECK_UNAVAILABLE_REASON
   const hasPendingMfaChallenge = Boolean(
     (searchParams.get('mfa') || '').trim() && (searchParams.get('challengeId') || '').trim(),
   )
@@ -190,6 +192,10 @@ export default function LoginPage() {
       cancelled = true
     }
   }, [hasPendingMfaChallenge])
+
+  const sharedDemoPassword = demoAccounts.length > 0 && demoAccounts.every((account) => account.password === demoAccounts[0].password)
+    ? demoAccounts[0].password
+    : null
 
   const fillDemoAccount = useCallback((account: DemoAccount) => {
     const form = formRef.current
@@ -472,6 +478,13 @@ export default function LoginPage() {
               {submittedTenantId ? (
                 <input type="hidden" name="tenantId" value={submittedTenantId} />
               ) : null}
+              {sessionCheckUnavailable && (
+                <Alert status="warning" className="text-center" data-testid="login-service-unavailable">
+                  <AlertDescription>
+                    {translate('api.errors.serviceUnavailable', 'Service temporarily unavailable. Please try again in a moment.')}
+                  </AlertDescription>
+                </Alert>
+              )}
               {!!translatedRoles.length && (
                 <Alert status="information" className="text-center">
                   <AlertDescription>
@@ -580,9 +593,11 @@ export default function LoginPage() {
                 <h2 id="login-demo-accounts-heading" className="text-sm font-medium">
                   {translate('auth.login.demoAccounts.title', 'Demo accounts')}
                 </h2>
-                <span className="text-xs text-muted-foreground">
-                  {translate('auth.login.demoAccounts.password', 'Password: {password}', { password: demoAccounts[0].password })}
-                </span>
+                {sharedDemoPassword ? (
+                  <span className="text-xs text-muted-foreground">
+                    {translate('auth.login.demoAccounts.password', 'Password: {password}', { password: sharedDemoPassword })}
+                  </span>
+                ) : null}
               </div>
               <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
                 {demoAccounts.map((account) => {
@@ -601,6 +616,11 @@ export default function LoginPage() {
                         <span className="grid min-w-0 flex-1">
                           <span className="truncate text-sm font-medium">{translate(`auth.roles.${account.role}`, account.role)}</span>
                           <span className="truncate text-xs text-muted-foreground">{account.email}</span>
+                          {!sharedDemoPassword ? (
+                            <span className="truncate text-xs text-muted-foreground">
+                              {translate('auth.login.demoAccounts.password', 'Password: {password}', { password: account.password })}
+                            </span>
+                          ) : null}
                         </span>
                         <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                       </button>
